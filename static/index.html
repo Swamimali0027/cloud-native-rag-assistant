@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cloud-Native RAG Assistant</title>
+  <style>
+    :root { --bg:#0f1117; --panel:#181b24; --border:#2a2f3a; --text:#e6e8ee; --muted:#8b91a1; --accent:#4f8cff; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+           background: var(--bg); color: var(--text); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+    .row { display:flex; gap:8px; }
+    input { flex:1; padding:12px 14px; border-radius:10px; border:1px solid var(--border);
+            background: var(--panel); color: var(--text); font-size:15px; }
+    button { padding:12px 18px; border-radius:10px; border:0; background: var(--accent);
+             color:#fff; font-size:15px; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:default; }
+    .answer { margin-top:24px; padding:18px; background: var(--panel); border:1px solid var(--border);
+              border-radius:12px; white-space:pre-wrap; line-height:1.5; }
+    .sources { margin-top:14px; }
+    .sources h3 { font-size:13px; color: var(--muted); margin:0 0 8px; text-transform:uppercase; letter-spacing:.5px; }
+    .src { font-size:13px; color: var(--muted); padding:4px 0; }
+    .src b { color: var(--text); }
+    .hint { color: var(--muted); font-size:13px; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Cloud-Native RAG Assistant</h1>
+    <p class="sub">Ask a question. Answers are grounded in the ingested documents, with source citations.</p>
+    <div class="row">
+      <input id="q" placeholder="e.g. What is a Kubernetes pod?" autocomplete="off" />
+      <button id="ask">Ask</button>
+    </div>
+    <div id="out"></div>
+  </div>
+
+  <script>
+    const q = document.getElementById('q');
+    const btn = document.getElementById('ask');
+    const out = document.getElementById('out');
+
+    async function ask() {
+      const question = q.value.trim();
+      if (!question) return;
+      btn.disabled = true;
+      out.innerHTML = '<div class="hint">Thinking...</div>';
+      try {
+        const res = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question }),
+        });
+        const data = await res.json();
+        let html = '<div class="answer">' + escapeHtml(data.answer) + '</div>';
+        if (data.sources && data.sources.length) {
+          html += '<div class="sources"><h3>Sources</h3>';
+          for (const s of data.sources) {
+            html += '<div class="src"><b>[' + s.n + ']</b> ' + escapeHtml(s.source)
+                  + ' &middot; similarity ' + s.similarity + '</div>';
+          }
+          html += '</div>';
+        }
+        out.innerHTML = html;
+      } catch (e) {
+        out.innerHTML = '<div class="hint">Error: ' + escapeHtml(String(e)) + '</div>';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    btn.addEventListener('click', ask);
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
+  </script>
+</body>
+</html>
